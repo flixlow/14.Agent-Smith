@@ -58,51 +58,15 @@ class SWEBenchAgent(Agent[SWEBenchTaskInput]):
         self.task: SWEBenchTaskInput = task
         self.start_time: float = time.time()
 
-    def thought(self) -> None:
-        self.raw_text = ""
-
-        llm_answer = self.client.call_llm(self.history)
-        if llm_answer is None:
-            logger.info("No valid response from LLM.")
-            self.set_status(Status.NO_ANSWER)
-            return
-
-        raw_text = llm_answer.content or ''
-        if not raw_text and llm_answer.reasoning:
-            logger.warning("Empty content, falling back on reasoning.")
-            raw_text = llm_answer.reasoning
-
-        if not raw_text:
-            logger.info("Empty response from LLM.")
-            self.set_status(Status.NO_ANSWER)
-            return
-
-        self.raw_text = raw_text
-
-    def extracting(self) -> None:
+    def acting(self) -> None:
         if self.status != Status.NEUTRAL:
             return
 
-        raw_extracted_code = self.extractor.extract_code(self.raw_text)
-        logger.info(f"Extracted code: {raw_extracted_code}")
-
-        if not raw_extracted_code:
-            logger.info("No valid code extracted.")
-            self.set_status(Status.NO_CODE)
-        else:
-            self.code = self.extractor.clean_code(raw_extracted_code)
-
-    def acting(self) -> None:
-        if self.status in {Status.NO_ANSWER, Status.NO_CODE}:
-            return
-
         exec_result = self.sandbox.execute(self.code)
-        self._record_sandbox_step(
-            self.code, exec_result.stdout, exec_result.stderr
-        )
-
-        self.stdout, self.stderr = exec_result.stdout, exec_result.stderr
+        self.stdout = exec_result.stdout
+        self.stderr = exec_result.stderr
         self.solution = exec_result.solution
+        self._record_sandbox_step(self.code, self.stdout, self.stderr)
 
         if self.solution:
             self.set_status(Status.FINISHED)

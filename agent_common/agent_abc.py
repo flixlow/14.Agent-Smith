@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Generic
 
-from agent_common.enums import Role, Status
+from agent_common.enums import Status
 from agent_common.errors import AgentError, LLMClientError
 from agent_common.extractor import Extractor
 from agent_common.llm_client import LLMClient
@@ -35,6 +35,7 @@ class Agent(ABC, Generic[TaskInputT]):
     # Runtime state
     history: list[Message]
     task: TaskInputT
+    raw_text: str
     stdout: str
     stderr: str
     solution: str
@@ -65,12 +66,6 @@ class Agent(ABC, Generic[TaskInputT]):
     def initialize(self, task: TaskInputT) -> None: ...
 
     @abstractmethod
-    def thought(self) -> None: ...
-
-    @abstractmethod
-    def extracting(self) -> None: ...
-
-    @abstractmethod
     def acting(self) -> None: ...
 
     @abstractmethod
@@ -79,6 +74,40 @@ class Agent(ABC, Generic[TaskInputT]):
     @abstractmethod
     def _update_history(self, assistant_reply: str, user_msg: Message) -> None:
         ...
+
+    def thought(self) -> None:
+        self.raw_text = ""
+
+        llm_answer = self.client.call_llm(self.history)
+        if llm_answer is None:
+            logger.info("No valid response from LLM.")
+            self.set_status(Status.NO_ANSWER)
+            return
+
+        raw_text = llm_answer.content or ""
+        if not raw_text and llm_answer.reasoning:
+            logger.warning("Empty content, falling back on reasoning.")
+            raw_text = llm_answer.reasoning
+
+        if not raw_text:
+            logger.info("Empty response from LLM.")
+            self.set_status(Status.NO_ANSWER)
+            return
+
+        self.raw_text = raw_text
+
+    def extracting(self) -> None:
+        if self.status != Status.NEUTRAL:
+            return
+
+        raw_extracted_code = self.extractor.extract_code(self.raw_text)
+        logger.info(f"Extracted code: {raw_extracted_code}")
+
+        if not raw_extracted_code:
+            logger.info("No valid code extracted.")
+            self.set_status(Status.NO_CODE)
+        else:
+            self.code = self.extractor.clean_code(raw_extracted_code)
 
     def set_status(self, status: Status) -> None:
         if self.status == Status.NEUTRAL or status == Status.NEUTRAL:
