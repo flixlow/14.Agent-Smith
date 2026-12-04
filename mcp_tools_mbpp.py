@@ -9,16 +9,14 @@ from fastmcp import FastMCP
 
 class MCPServer:
 
-    def __init__(self, port: int) -> None:
-        self.server = FastMCP("MCP Server")
+    def __init__(self) -> None:
+        self.server: FastMCP = FastMCP("MCP Server")
         self.server.add_tool(self.run_tests)
         self.server.resource("mbpp://environment")(self.mbpp_environment)
         self.server.prompt()(self.prompting)
 
-        if port == -1:
-            self.server.run()
-        else:
-            self.server.run(transport="http", port=port)
+    def run(self, port: int | None) -> None:
+        self.server.run(transport="http", port=port) if port else self.server.run()
 
     def mbpp_environment(self) -> str:
         """Return the active Python version."""
@@ -80,22 +78,27 @@ class MCPServer:
         return output_str
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Run the MCP Host server.")
+def parse() -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
     parser.add_argument(
         "--port",
         type=int,
-        help="Port you want the server to be exposed on"
+        default=None,
+        help="HTTP port (omit for stdio)",
     )
-    args = parser.parse_args()
-    try:
-        if args.port is None:
-            MCPServer(-1)
-        else:
-            if args.port < 0:
-                print("What are you trying to do")
-                sys.exit()
-            MCPServer(args.port)
 
+    args = parser.parse_args()
+    if args.port is not None and not 0 < args.port < 65536:
+        raise Pars("--port must be between 1 and 65535")
+
+    return args
+
+
+if __name__ == "__main__":
+    args = parse()
+
+    try:
+        MCPServer().run(args.port)
     except BaseException as e:
-        print(f"[ERROR]: {e}")
+        print(f"[ERROR]: {e}", file=sys.stderr)
+        sys.exit(1)

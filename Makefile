@@ -1,15 +1,13 @@
 LINT_FLAG := --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
 
-MBPP_TASK := ../cache/mbpp_task.json
-MBPP_SOLUTION := ../cache/mbpp_solution.json
+MBPP_TASK := cache/mbpp_task.json
+MBPP_SOLUTION := cache/mbpp_solution.json
 
-SWEBENCH_TASK := ../cache/swebench_task.json
-SWEBENCH_SOLUTION := ../cache/swebench_solution.json
+SWEBENCH_TASK := cache/swebench_task.json
+SWEBENCH_SOLUTION := cache/swebench_solution.json
 
 SANDBOX_CONFIG := sandbox_template.json
 URL := <URL>
-
-# --------------------------------- Mandatory ---------------------------------
 
 install: Makefile moulinette
 	uv sync
@@ -53,8 +51,6 @@ help:
 	@echo "  make moulinette-validate-mbpp - Validate the MBPP solution with Moulinette"
 	@echo "  make clean                    - Remove all temporary files and caches"
 
-# ---------------------------------- Sandbox ----------------------------------
-
 sandbox:
 	uv run sandbox
 
@@ -70,8 +66,6 @@ mbpp-tools-http:
 swebench-tools:
 	uv run sandbox --mcp-stdio "python mcp_tools_swebench.py" $(SANDBOX_CONFIG)
 
-# --------------------------------- MBPP Agent --------------------------------
-
 task-mbpp: moulinette
 	cd moulinette && uv run moulinette_eval dump mbpp --output $(MBPP_TASK)
 
@@ -81,8 +75,6 @@ run-mbpp: install
 validate-mbpp: moulinette
 	cd moulinette && uv run moulinette_eval validate mbpp $(MBPP_TASK) $(MBPP_SOLUTION)
 
-# ------------------------------- SWEBENCH Agent ------------------------------
-
 task-swebench: moulinette
 	cd moulinette && uv run moulinette_eval dump swebench --output $(SWEBENCH_TASK)
 
@@ -91,8 +83,6 @@ run-swebench: install
 
 validate-swebench: moulinette
 	cd moulinette && uv run moulinette_eval validate swebench $(SWEBENCH_TASK) $(SWEBENCH_SOLUTION)
-
-# ---------------------------------- Utils ------------------------------------
 
 quickstart-mbpp: install moulinette
 	cd moulinette && PATH="$$HOME/bin:$$PATH" DOCKER_HOST="unix:///run/user/$$(id -u)/docker.sock" ./quickstart.sh mbpp --student-path ../student

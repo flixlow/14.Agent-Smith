@@ -17,9 +17,6 @@ SEARCH_TIMEOUT = 30
 COMMAND_TIMEOUT = 120
 TEST_TIMEOUT = 300
 
-EVAL_SCRIPT = "/tmp/eval.sh"
-GIT_DIFF_CMD = ["git", "-c", "core.fileMode=false", "--no-pager", "diff"]
-
 
 class MCPServer:
     def __init__(self) -> None:
@@ -356,7 +353,7 @@ class MCPServer:
             Exit code, stdout and stderr (only end of long outputs is kept).
         """
         try:
-            proc = self._run(["bash", EVAL_SCRIPT], timeout=TEST_TIMEOUT)
+            proc = self._run(["bash", "/tmp/eval.sh"], timeout=TEST_TIMEOUT)
         except subprocess.TimeoutExpired:
             return f"RunTestsError: timeout after {TEST_TIMEOUT}s"
         except OSError as e:
@@ -379,7 +376,9 @@ class MCPServer:
             The diff, or "No changes" if the repository is unmodified.
         """
         try:
-            proc = self._run(GIT_DIFF_CMD)
+            proc = self._run(
+                ["git", "-c", "core.fileMode=false", "--no-pager", "diff"]
+                )
         except subprocess.TimeoutExpired:
             return "GetPatchError: timeout"
         except OSError as e:
@@ -443,7 +442,7 @@ class MCPServer:
 
 
 def parse() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run MCP server.")
+    parser = argparse.ArgumentParser()
     parser.add_argument(
         "--port",
         type=int,
@@ -458,7 +457,7 @@ def parse() -> argparse.Namespace:
     return args
 
 
-def main() -> None:
+if __name__ == "__main__":
     args = parse()
 
     try:
@@ -466,7 +465,3 @@ def main() -> None:
     except BaseException as e:
         print(f"[ERROR]: {e}", file=sys.stderr)
         sys.exit(1)
-
-
-if __name__ == "__main__":
-    main()

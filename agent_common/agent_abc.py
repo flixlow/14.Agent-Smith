@@ -76,12 +76,9 @@ class Agent(ABC, Generic[TaskInputT]):
     @abstractmethod
     def observation(self) -> None: ...
 
+    @abstractmethod
     def _update_history(self, assistant_reply: str, user_msg: Message) -> None:
-        del self.history[2:]
-        self.history.append(
-            Message(role=Role.ASSISTANT, content=assistant_reply)
-        )
-        self.history.append(user_msg)
+        ...
 
     def set_status(self, status: Status) -> None:
         if self.status == Status.NEUTRAL or status == Status.NEUTRAL:

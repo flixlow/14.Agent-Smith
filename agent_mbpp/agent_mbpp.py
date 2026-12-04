@@ -5,6 +5,8 @@ from agent_common import (
     AgentConfig,
     Extractor,
     LLMClient,
+    Message,
+    Role,
     MBPPConfig,
     MBPPTaskInput,
     MBPPToolOutput,
@@ -41,6 +43,13 @@ class MBPPAgent(Agent[MBPPTaskInput]):
     @property
     def task_id(self) -> str:
         return str(self.task.task_id)
+
+    def _update_history(self, assistant_reply: str, user_msg: Message) -> None:
+        del self.history[2:]
+        self.history.append(
+            Message(role=Role.ASSISTANT, content=assistant_reply)
+        )
+        self.history.append(user_msg)
 
     def _previous_attempt_context(self) -> str:
         prev_code = self.validated_code or self.last_code
@@ -88,9 +97,7 @@ class MBPPAgent(Agent[MBPPTaskInput]):
             return
 
         raw_extracted_code = self.extractor.extract_code(self.raw_text)
-        logger.info("\n\n=================================\n\n\n")
-        logger.info(f"Extracted code:\n {raw_extracted_code}")
-        logger.info("\n\n=================================\n\n\n")
+        logger.info(f"Extracted code: {raw_extracted_code}")
 
         if not raw_extracted_code:
             logger.info("No valid code extracted.")
